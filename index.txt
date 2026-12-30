@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oran Barkod · İstatistik Analiz Sistemi</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f3f5f8;
+      color: #0f172a;
+    }
+    input[type="range"] {
+      accent-color: #0f766e;
+    }
+    .barcode-bars {
+      display: flex;
+      align-items: stretch;
+      gap: 2px;
+      height: 44px;
+    }
+    .barcode-bar {
+      border-radius: 1px;
+      transition: all 0.25s ease;
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease forwards;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Visual Barcode Icon -->
+        <div class="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="4" width="2" height="16" rx="0.5" fill="#0f766e"/>
+            <rect x="5.5" y="4" width="1.2" height="16" rx="0.5" fill="#14b8a6"/>
+            <rect x="8" y="4" width="2.5" height="16" rx="0.5" fill="#0f766e"/>
+            <rect x="12" y="4" width="1.2" height="16" rx="0.5" fill="#0d9488"/>
+            <rect x="14.5" y="4" width="2.2" height="16" rx="0.5" fill="#0f766e"/>
+            <rect x="18" y="4" width="1.2" height="16" rx="0.5" fill="#14b8a6"/>
+            <rect x="20.5" y="4" width="1.5" height="16" rx="0.5" fill="#0f766e"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">
+            Oran Barkod <span class="text-teal-700">·</span> İstatistik Sistemi
+          </h1>
+          <p class="text-xs text-slate-500">Oranı gir, benzer barkodlu geçmiş maçların istatistiklerini incele.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="datasetBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
+          Gerçek Veri: 112.717 maç
+        </span>
+        <button id="openUploadBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"/>
+          </svg>
+          CSV Yükle
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Real Data Info Banner -->
+    <div id="demoBanner" class="bg-teal-50/80 border border-teal-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-teal-900">
+      <div class="flex items-start sm:items-center gap-2">
+        <svg class="w-4 h-4 text-teal-700 shrink-0 mt-0.5 sm:mt-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span>
+          <strong>Otomatik güncellenen veri seti</strong> (18 lig · 2010'dan bugüne · football-data.co.uk) aktif. Dilerseniz <strong>CSV Yükle</strong> ile ekstra lig veya özel dosyalar da ekleyebilirsiniz.
+        </span>
+      </div>
+      <button id="bannerUploadBtn" type="button" class="shrink-0 font-semibold text-teal-900 underline hover:text-teal-700 cursor-pointer self-start sm:self-center">
+        Ek Veri Ekle
+      </button>
+    </div>
+
+    <!-- Input & Barcode Card -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-5">
+      <!-- 1X2 Inputs -->
+      <div class="grid grid-cols-3 gap-3 sm:gap-5">
+        <div>
+          <label for="odds1" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">MS 1</label>
+          <input id="odds1" type="number" step="0.01" min="1.01" max="50" value="2.10"
+            class="w-full px-3 py-2.5 sm:py-3 text-lg sm:text-2xl font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 focus:bg-white transition text-center" />
+        </div>
+        <div>
+          <label for="oddsX" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">MS X</label>
+          <input id="oddsX" type="number" step="0.01" min="1.01" max="50" value="3.20"
+            class="w-full px-3 py-2.5 sm:py-3 text-lg sm:text-2xl font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 focus:bg-white transition text-center" />
+        </div>
+        <div>
+          <label for="odds2" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">MS 2</label>
+          <input id="odds2" type="number" step="0.01" min="1.01" max="50" value="3.30"
+            class="w-full px-3 py-2.5 sm:py-3 text-lg sm:text-2xl font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 focus:bg-white transition text-center" />
+        </div>
+      </div>
+
+      <!-- Live Barcode Preview + Implied Probabilities -->
+      <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div id="liveBarcode" class="barcode-bars bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shrink-0" title="Oran profilinden üretilen görsel barkod"></div>
+          <div>
+            <div class="text-xs font-semibold text-slate-500">Marj Temizlenmiş Olasılık Profili</div>
+            <div id="probProfileText" class="text-sm sm:text-base font-bold text-slate-800 mt-0.5">
+              1: %43.6 · X: %28.6 · 2: %27.8
+            </div>
+            <div id="marginText" class="text-xs text-slate-500 mt-0.5">Bahis marjı: %9.2 · Barkod ID: #44-29-28</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-preset="2.10,3.20,3.30" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:border-teal-500 hover:text-teal-700 transition cursor-pointer">Dengeli (2.10 / 3.20 / 3.30)</button>
+          <button type="button" data-preset="1.45,4.30,6.50" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:border-teal-500 hover:text-teal-700 transition cursor-pointer">Ev Favori (1.45 / 4.30 / 6.50)</button>
+          <button type="button" data-preset="4.20,3.50,1.80" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:border-teal-500 hover:text-teal-700 transition cursor-pointer">Dep Favori (4.20 / 3.50 / 1.80)</button>
+        </div>
+      </div>
+
+      <!-- Primary Action Button -->
+      <button id="scanBtn" type="button"
+        class="w-full py-3.5 px-6 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-[0.995] text-white font-bold text-base shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m3-8v8m4-8v8m3-8v8"/>
+        </svg>
+        Barkodu Okut
+      </button>
+
+      <!-- Filters Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1 border-t border-slate-100">
+        <div>
+          <label for="matchType" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Eşleşme Tipi</label>
+          <select id="matchType" class="w-full px-3 py-2 text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600">
+            <option value="prob">Oran profili (marj temiz)</option>
+            <option value="raw">Ham oran farkı (doğrudan)</option>
+          </select>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="toleranceRange" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tolerans</label>
+            <span id="toleranceLabel" class="text-xs font-bold text-teal-700">± 3 puan olasılık</span>
+          </div>
+          <input id="toleranceRange" type="range" min="1" max="10" step="1" value="3" class="w-full mt-1.5 cursor-pointer" />
+          <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+            <span>±1 (Sıkı)</span>
+            <span>±5</span>
+            <span>±10 (Geniş)</span>
+          </div>
+        </div>
+
+        <div>
+          <label for="leagueFilter" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Lig Filtresi</label>
+          <select id="leagueFilter" class="w-full px-3 py-2 text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600">
+            <option value="ALL">Tüm Ligler</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="yearFrom" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Yıl Aralığı</label>
+          <div class="flex items-center gap-2">
+            <select id="yearFrom" class="w-1/2 px-2.5 py-2 text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"></select>
+            <span class="text-slate-400 text-xs">-</span>
+            <select id="yearTo" class="w-1/2 px-2.5 py-2 text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"></select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Section -->
+    <section id="resultsSection" class="space-y-5">
+      <!-- Match Count & Summary Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <div class="text-xs font-medium text-slate-500">Eşleşen Maç</div>
+          <div id="kpiMatchedCount" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+          <div id="kpiMatchedShare" class="text-xs text-slate-400 mt-0.5">Toplamın %0'ı</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <div class="text-xs font-medium text-slate-500">En Sık Skor</div>
+          <div id="kpiTopScore" class="text-2xl font-extrabold text-teal-700 mt-1">-</div>
+          <div id="kpiTopScoreSub" class="text-xs text-slate-400 mt-0.5">0 maç (%0)</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <div class="text-xs font-medium text-slate-500">2.5 Üst / KG Var</div>
+          <div id="kpiOverKg" class="text-2xl font-extrabold text-slate-900 mt-1">%0 / %0</div>
+          <div id="kpiAvgGoals" class="text-xs text-slate-400 mt-0.5">Ort. 0.00 gol</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <div class="text-xs font-medium text-slate-500">Baskın Sonuç</div>
+          <div id="kpiDominantMs" class="text-2xl font-extrabold text-slate-900 mt-1">-</div>
+          <div id="kpiDominantSub" class="text-xs text-slate-400 mt-0.5">MS dağılımı</div>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
+        <div class="text-base font-bold text-slate-800">Bu kriterlere uyan geçmiş maç bulunamadı</div>
+        <p class="text-sm text-slate-500">Tolerans sürgüsünü biraz artırabilir veya lig / yıl filtresini genişletebilirsiniz.</p>
+      </div>
+
+      <!-- Analytics Grid -->
+      <div id="analyticsGrid" class="space-y-5">
+        <!-- Statistical Match Prediction Card -->
+        <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-teal-950 text-white rounded-2xl border border-slate-800 shadow-sm p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 text-teal-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                </svg>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm sm:text-base font-bold tracking-tight">İstatistiksel Maç Tahmini</h2>
+                  <span id="predConfidenceBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-200 border border-teal-400/30">Yüksek Örneklem</span>
+                </div>
+                <p id="predSubtitle" class="text-xs text-slate-400">Eşleşen geçmiş maç verilerine göre otomatik hesaplandı</p>
+              </div>
+            </div>
+
+            <!-- Risk Profile Switcher -->
+            <div class="inline-flex rounded-xl bg-slate-800/90 p-1 text-xs font-semibold border border-slate-700/80 self-start sm:self-center">
+              <button type="button" data-risk="safe" class="risk-tab-btn px-3 py-1.5 rounded-lg text-slate-300 hover:text-white cursor-pointer transition">Garanti</button>
+              <button type="button" data-risk="balanced" class="risk-tab-btn px-3 py-1.5 rounded-lg bg-teal-600 text-white shadow-xs cursor-pointer transition">Dengeli</button>
+              <button type="button" data-risk="high" class="risk-tab-btn px-3 py-1.5 rounded-lg text-slate-300 hover:text-white cursor-pointer transition">Yüksek Oran</button>
+            </div>
+          </div>
+
+          <!-- Prediction Cards Grid -->
+          <div id="predictionCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+          <!-- Value Signal + Note -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-800 text-[11px] text-slate-400">
+            <div id="predValueNote" class="text-teal-200 font-medium"></div>
+            <span>Yalnızca geçmiş oran-skor istatistiğidir; kesin sonuç garantisi vermez.</span>
+          </div>
+        </div>
+
+        <!-- MS, İY, Goals Breakdown -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- MS 1 X 2 -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <h2 class="text-sm font-bold text-slate-800">Maç Sonucu (MS)</h2>
+            <div id="msBars" class="space-y-2.5"></div>
+          </div>
+
+          <!-- İY 1 X 2 -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <h2 class="text-sm font-bold text-slate-800">İlk Yarı (İY)</h2>
+            <div id="htBars" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Gol & KG -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <h2 class="text-sm font-bold text-slate-800">Gol &amp; Karşılıklı Gol</h2>
+            <div id="goalBars" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Expanded Score Explorer Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm font-bold text-slate-800 mr-1">Skor &amp; İY/MS Dağılımı</h2>
+              <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+                <button type="button" data-score-tab="ft" class="score-tab-btn px-2.5 py-1 rounded-md bg-white text-teal-800 shadow-xs cursor-pointer transition">MS Skorları</button>
+                <button type="button" data-score-tab="ht" class="score-tab-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer transition">İY Skorları</button>
+                <button type="button" data-score-tab="htft" class="score-tab-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer transition">İY / MS</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="scoreLimit" class="text-xs text-slate-500 font-medium">Gösterilen:</label>
+              <select id="scoreLimit" class="px-2.5 py-1 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600">
+                <option value="12">İlk 12 skor</option>
+                <option value="20" selected>İlk 20 skor</option>
+                <option value="30">İlk 30 skor</option>
+                <option value="ALL">Tüm skorlar</option>
+              </select>
+              <button id="clearScoreFilterBtn" type="button" class="hidden px-2.5 py-1 text-xs font-semibold rounded-lg bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 cursor-pointer transition">
+                Skor filtresini temizle
+              </button>
+            </div>
+          </div>
+
+          <div class="relative h-64">
+            <canvas id="scoreChart"></canvas>
+          </div>
+
+          <!-- Clickable Score Chips Grid -->
+          <div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-2">
+              <span id="scoreGridHint">Bir skora tıklayarak aşağıdaki maç tablosunu o skora göre filtreleyebilirsin.</span>
+              <span id="scoreTotalUnique">0 farklı skor</span>
+            </div>
+            <div id="scoreChipsGrid" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 gap-2"></div>
+          </div>
+        </div>
+
+        <!-- League Distribution Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-slate-800">Lig Dağılımı</h2>
+            <span class="text-xs text-slate-400">Eşleşen maç sayısı (İlk 10 lig)</span>
+          </div>
+          <div class="relative h-64">
+            <canvas id="leagueChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Matched Games Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">Eşleşen Geçmiş Maçlar</h2>
+              <p id="tableSubtext" class="text-xs text-slate-500">En yakın oran profiline göre sıralı</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="tableSearch" type="text" placeholder="Takım veya skor ara..."
+                class="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600 w-44 sm:w-52" />
+              <select id="tableSort" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600">
+                <option value="sim">Benzerlik (En yakın)</option>
+                <option value="dateDesc">Tarih (Yeni → Eski)</option>
+                <option value="dateAsc">Tarih (Eski → Yeni)</option>
+                <option value="goalsDesc">Toplam Gol (Çok → Az)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <th class="py-2.5 px-4">Tarih</th>
+                  <th class="py-2.5 px-4">Lig</th>
+                  <th class="py-2.5 px-4">Karşılaşma</th>
+                  <th class="py-2.5 px-4 text-center">Oranlar (1 / X / 2)</th>
+                  <th class="py-2.5 px-4 text-center">İY</th>
+                  <th class="py-2.5 px-4 text-center">MS</th>
+                  <th class="py-2.5 px-4 text-right">Fark</th>
+                </tr>
+              </thead>
+              <tbody id="matchesTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+            </table>
+          </div>
+
+          <!-- Pagination -->
+          <div id="paginationBar" class="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span id="pageInfo">1 / 1</span>
+            <div class="flex items-center gap-2">
+              <button id="prevPageBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed">Önceki</button>
+              <button id="nextPageBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed">Sonraki</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Disclaimer -->
+    <footer class="text-center text-xs text-slate-400 pb-6 pt-2">
+      Bu araç yalnızca geçmiş oran-skor istatistiklerini analiz etmek için geliştirilmiştir; gelecek maç sonuçlarını garanti etmez.
+    </footer>
+  </main>
+
+  <!-- CSV Upload Modal -->
+  <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Gerçek Maç Verisi Yükle (CSV)</h3>
+        <button id="closeUploadBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" aria-label="Kapat">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed">
+        <strong>football-data.co.uk</strong> sitesinden indirdiğiniz sezonluk CSV dosyalarını (ör. <code class="bg-slate-100 px-1 rounded">E0.csv</code>, <code class="bg-slate-100 px-1 rounded">T1.csv</code>, <code class="bg-slate-100 px-1 rounded">SP1.csv</code>) veya kendi <code class="bg-slate-100 px-1 rounded">Date,League,HomeTeam,AwayTeam,FTHG,FTAG,HTHG,HTAG,MS1,MSX,MS2</code> dosyanızı birden fazla dosya seçerek yükleyebilirsiniz. Veriler yalnızca tarayıcınızda işlenir.
+      </p>
+
+      <!-- Import Mode -->
+      <div class="flex items-center gap-4 text-xs">
+        <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+          <input type="radio" name="importMode" value="replace" class="accent-teal-700" />
+          Mevcut veriyi değiştir
+        </label>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+          <input type="radio" name="importMode" value="append" checked class="accent-teal-700" />
+          Mevcut veriye ekle (birleştir)
+        </label>
+      </div>
+
+      <!-- Dropzone -->
+      <label id="dropZone" for="csvFileInput"
+        class="block border-2 border-dashed border-slate-300 hover:border-teal-500 rounded-xl p-6 text-center cursor-pointer transition bg-slate-50/70">
+        <svg class="w-8 h-8 text-teal-700 mx-auto mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+        </svg>
+        <div class="text-sm font-semibold text-slate-800">CSV dosyalarını seçin veya buraya sürükleyin</div>
+        <div class="text-xs text-slate-500 mt-1">Birden fazla sezon dosyasını aynı anda seçebilirsiniz (.csv)</div>
+        <input id="csvFileInput" type="file" accept=".csv,.txt" multiple class="hidden" />
+      </label>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <button id="downloadSampleCsvBtn" type="button" class="text-xs font-semibold text-teal-700 hover:text-teal-800 underline cursor-pointer">
+          Örnek CSV şablonu indir
+        </button>
+        <button id="resetDemoBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+          Yerleşik Gerçek Veriye Dön (112.717 maç)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+    // =========================================================================
+    // 1. League Code Mapping (football-data.co.uk standard)
+    // =========================================================================
+    const DIV_MAP = {
+      E0: 'İngiltere Premier Lig',
+      E1: 'İngiltere Championship',
+      E2: 'İngiltere League One',
+      E3: 'İngiltere League Two',
+      EC: 'İngiltere National League',
+      T1: 'Türkiye Süper Lig',
+      SP1: 'İspanya La Liga',
+      SP2: 'İspanya Segunda',
+      I1: 'İtalya Serie A',
+      I2: 'İtalya Serie B',
+      D1: 'Almanya Bundesliga',
+      D2: 'Almanya 2. Bundesliga',
+      F1: 'Fransa Ligue 1',
+      F2: 'Fransa Ligue 2',
+      N1: 'Hollanda Eredivisie',
+      P1: 'Portekiz Primeira Liga',
+      B1: 'Belçika Pro League',
+      G1: 'Yunanistan Süper Lig',
+      SC0: 'İskoçya Premiership'
+    };
+
+    // =========================================================================
+    // 2. Auto-Updated Historical Dataset Loader (./data/matches.gz + ./data/meta.json)
+    // =========================================================================
+    let cachedBuiltinMatches = null;
+    let datasetMeta = { updated_at: '' };
+
+    async function loadBuiltinRealMatches() {
+      if (cachedBuiltinMatches) return cachedBuiltinMatches;
+      try {
+        const metaResp = await fetch('./data/meta.json', { cache: 'no-cache' });
+        if (metaResp.ok) {
+          datasetMeta = await metaResp.json();
+        }
+      } catch (e) {
+        // Optional metadata
+      }
+
+      const resp = await fetch('./data/matches.gz', { cache: 'no-cache' });
+      if (!resp.ok) {
+        throw new Error('Veri dosyası indirilemedi (HTTP ' + resp.status + ')');
+      }
+      const ds = new DecompressionStream('gzip');
+      const stream = resp.body.pipeThrough(ds);
+      const text = await new Response(stream).text();
+      const C = JSON.parse(text);
+      const L = C.L, T = C.T;
+      const d = C.d, l = C.l, h = C.h, a = C.a;
+      const hg = C.hg, ag = C.ag, hhg = C.hhg, hag = C.hag;
+      const o1Arr = C.o1, oXArr = C.oX, o2Arr = C.o2;
+      const len = d.length;
+      const out = new Array(len);
+      for (let i = 0; i < len; i++) {
+        const s = String(d[i]).padStart(6, '0');
+        const year = 2000 + parseInt(s.slice(0, 2), 10);
+        const date = year + '-' + s.slice(2, 4) + '-' + s.slice(4, 6);
+        const o1 = o1Arr[i] / 100;
+        const oX = oXArr[i] / 100;
+        const o2 = o2Arr[i] / 100;
+        const inv1 = 1 / o1;
+        const invX = 1 / oX;
+        const inv2 = 1 / o2;
+        const sum = inv1 + invX + inv2;
+        out[i] = {
+          date,
+          year,
+          league: L[l[i]],
+          home: T[h[i]],
+          away: T[a[i]],
+          fthg: hg[i],
+          ftag: ag[i],
+          hthg: hhg[i] < 0 ? null : hhg[i],
+          htag: hag[i] < 0 ? null : hag[i],
+          o1,
+          oX,
+          o2,
+          p1: (inv1 / sum) * 100,
+          pX: (invX / sum) * 100,
+          p2: (inv2 / sum) * 100
+        };
+      }
+      cachedBuiltinMatches = out;
+      return out;
+    }
+
+    function computeFairProbs(o1, oX, o2) {
+      const inv1 = 1 / o1;
+      const invX = 1 / oX;
+      const inv2 = 1 / o2;
+      const sum = inv1 + invX + inv2;
+      return {
+        p1: (inv1 / sum) * 100,
+        pX: (invX / sum) * 100,
+        p2: (inv2 / sum) * 100,
+        margin: (sum - 1) * 100
+      };
+    }
+
+    function buildMatchRecord(raw) {
+      const fp = computeFairProbs(raw.o1, raw.oX, raw.o2);
+      return {
+        ...raw,
+        p1: fp.p1,
+        pX: fp.pX,
+        p2: fp.p2
+      };
+    }
+
+    // =========================================================================
+    // 3. Application State
+    // =========================================================================
+    const state = {
+      allMatches: [],
+      isDemo: false,
+      matched: [],
+      currentPage: 1,
+      pageSize: 20,
+      scoreTab: 'ft',
+      scoreLimit: '20',
+      riskProfile: 'balanced',
+      lastSummary: null,
+      activeScoreFilter: null,
+      scoreStats: { ft: [], ht: [], htft: [], ftTotal: 0, htTotal: 0 },
+      scoreChart: null,
+      leagueChart: null
+    };
+
+    // =========================================================================
+    // 4. DOM Elements
+    // =========================================================================
+    const els = {
+      odds1: document.getElementById('odds1'),
+      oddsX: document.getElementById('oddsX'),
+      odds2: document.getElementById('odds2'),
+      liveBarcode: document.getElementById('liveBarcode'),
+      probProfileText: document.getElementById('probProfileText'),
+      marginText: document.getElementById('marginText'),
+      scanBtn: document.getElementById('scanBtn'),
+      matchType: document.getElementById('matchType'),
+      toleranceRange: document.getElementById('toleranceRange'),
+      toleranceLabel: document.getElementById('toleranceLabel'),
+      leagueFilter: document.getElementById('leagueFilter'),
+      yearFrom: document.getElementById('yearFrom'),
+      yearTo: document.getElementById('yearTo'),
+      datasetBadge: document.getElementById('datasetBadge'),
+      demoBanner: document.getElementById('demoBanner'),
+      kpiMatchedCount: document.getElementById('kpiMatchedCount'),
+      kpiMatchedShare: document.getElementById('kpiMatchedShare'),
+      kpiTopScore: document.getElementById('kpiTopScore'),
+      kpiTopScoreSub: document.getElementById('kpiTopScoreSub'),
+      kpiOverKg: document.getElementById('kpiOverKg'),
+      kpiAvgGoals: document.getElementById('kpiAvgGoals'),
+      kpiDominantMs: document.getElementById('kpiDominantMs'),
+      kpiDominantSub: document.getElementById('kpiDominantSub'),
+      emptyState: document.getElementById('emptyState'),
+      analyticsGrid: document.getElementById('analyticsGrid'),
+      msBars: document.getElementById('msBars'),
+      htBars: document.getElementById('htBars'),
+      goalBars: document.getElementById('goalBars'),
+      predConfidenceBadge: document.getElementById('predConfidenceBadge'),
+      predSubtitle: document.getElementById('predSubtitle'),
+      predictionCardsGrid: document.getElementById('predictionCardsGrid'),
+      predValueNote: document.getElementById('predValueNote'),
+      scoreLimit: document.getElementById('scoreLimit'),
+      clearScoreFilterBtn: document.getElementById('clearScoreFilterBtn'),
+      scoreChipsGrid: document.getElementById('scoreChipsGrid'),
+      scoreGridHint: document.getElementById('scoreGridHint'),
+      scoreTotalUnique: document.getElementById('scoreTotalUnique'),
+      matchesTableBody: document.getElementById('matchesTableBody'),
+      tableSearch: document.getElementById('tableSearch'),
+      tableSort: document.getElementById('tableSort'),
+      tableSubtext: document.getElementById('tableSubtext'),
+      pageInfo: document.getElementById('pageInfo'),
+      prevPageBtn: document.getElementById('prevPageBtn'),
+      nextPageBtn: document.getElementById('nextPageBtn'),
+      openUploadBtn: document.getElementById('openUploadBtn'),
+      bannerUploadBtn: document.getElementById('bannerUploadBtn'),
+      uploadModal: document.getElementById('uploadModal'),
+      closeUploadBtn: document.getElementById('closeUploadBtn'),
+      dropZone: document.getElementById('dropZone'),
+      csvFileInput: document.getElementById('csvFileInput'),
+      downloadSampleCsvBtn: document.getElementById('downloadSampleCsvBtn'),
+      resetDemoBtn: document.getElementById('resetDemoBtn'),
+      toastContainer: document.getElementById('toastContainer')
+    };
+
+    // =========================================================================
+    // 5. Visual Barcode & Toast Helpers
+    // =========================================================================
+    function renderVisualBarcode(o1, oX, o2) {
+      if (!isValidOdds(o1, oX, o2)) {
+        els.probProfileText.textContent = 'Geçerli oran girin (> 1.00)';
+        els.marginText.textContent = '-';
+        return;
+      }
+      const fp = computeFairProbs(o1, oX, o2);
+      els.probProfileText.textContent = `1: %${fp.p1.toFixed(1)} · X: %${fp.pX.toFixed(1)} · 2: %${fp.p2.toFixed(1)}`;
+      const code = `${Math.round(fp.p1)}-${Math.round(fp.pX)}-${Math.round(fp.p2)}`;
+      els.marginText.textContent = `Bahis marjı: %${fp.margin.toFixed(1)} · Barkod ID: #${code}`;
+
+      // Deterministic visual bars based on the 3 probabilities
+      const weights = [
+        Math.max(1, Math.round(fp.p1 / 14)),
+        1,
+        Math.max(1, Math.round(fp.p1 / 20)),
+        Math.max(1, Math.round(fp.pX / 12)),
+        1,
+        Math.max(1, Math.round(fp.pX / 16)),
+        Math.max(1, Math.round(fp.p2 / 14)),
+        1,
+        Math.max(1, Math.round(fp.p2 / 18)),
+        Math.max(1, Math.round((fp.p1 + fp.p2) / 30))
+      ];
+      const colors = ['#0f766e', '#14b8a6', '#0f766e', '#0d9488', '#334155', '#0f766e', '#14b8a6', '#0f766e', '#0d9488', '#0f766e'];
+      els.liveBarcode.innerHTML = weights
+        .map((w, idx) => `<span class="barcode-bar" style="width:${w + 1}px;background:${colors[idx]};"></span>`)
+        .join('');
+    }
+
+    function isValidOdds(o1, oX, o2) {
+      return Number.isFinite(o1) && Number.isFinite(oX) && Number.isFinite(o2) && o1 > 1.0 && oX > 1.0 && o2 > 1.0;
+    }
+
+    function showToast(message, type = 'success') {
+      const div = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-700 text-white'
+        : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-teal-700 text-white';
+      div.className = `toast-enter px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold ${colors}`;
+      div.textContent = message;
+      els.toastContainer.appendChild(div);
+      setTimeout(() => {
+        div.remove();
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 6. Populate Dynamic Filters (Leagues & Years)
+    // =========================================================================
+    function populateFilters() {
+      const leagues = Array.from(new Set(state.allMatches.map(m => m.league))).sort((a, b) => a.localeCompare(b, 'tr'));
+      const currentLeague = els.leagueFilter.value;
+      els.leagueFilter.innerHTML = '<option value="ALL">Tüm Ligler</option>' +
+        leagues.map(l => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('');
+      if (leagues.includes(currentLeague)) {
+        els.leagueFilter.value = currentLeague;
+      }
+
+      const years = Array.from(new Set(state.allMatches.map(m => m.year).filter(Boolean))).sort((a, b) => a - b);
+      const minY = years.length ? years[0] : 2000;
+      const maxY = years.length ? years[years.length - 1] : 2026;
+      const opts = years.map(y => `<option value="${y}">${y}</option>`).join('');
+      els.yearFrom.innerHTML = opts;
+      els.yearTo.innerHTML = opts;
+      els.yearFrom.value = String(minY);
+      els.yearTo.value = String(maxY);
+
+      updateDatasetBadge();
+    }
+
+    function updateDatasetBadge() {
+      const total = state.allMatches.length.toLocaleString('tr-TR');
+      const upd = datasetMeta && datasetMeta.updated_at ? ` · ${datasetMeta.updated_at}` : '';
+      els.datasetBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200';
+      els.datasetBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>Gerçek Veri: ${total} maç${upd}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 7. Core Matching & Analytics Engine
+    // =========================================================================
+    function updateToleranceLabel() {
+      const val = Number(els.toleranceRange.value);
+      if (els.matchType.value === 'prob') {
+        els.toleranceLabel.textContent = `± ${val} puan olasılık`;
+      } else {
+        els.toleranceLabel.textContent = `± ${(val * 0.10).toFixed(2)} oran`;
+      }
+    }
+
+    function runScan() {
+      const o1 = parseFloat(els.odds1.value);
+      const oX = parseFloat(els.oddsX.value);
+      const o2 = parseFloat(els.odds2.value);
+
+      renderVisualBarcode(o1, oX, o2);
+      if (!isValidOdds(o1, oX, o2)) {
+        showToast('Lütfen 1.00\'den büyük geçerli oranlar girin.', 'error');
+        return;
+      }
+
+      const fp = computeFairProbs(o1, oX, o2);
+      const mode = els.matchType.value;
+      const tol = Number(els.toleranceRange.value);
+      const rawTol = tol * 0.10;
+      const selectedLeague = els.leagueFilter.value;
+      let yFrom = Number(els.yearFrom.value);
+      let yTo = Number(els.yearTo.value);
+      if (yFrom > yTo) {
+        const tmp = yFrom; yFrom = yTo; yTo = tmp;
+      }
+
+      const matched = [];
+      for (const m of state.allMatches) {
+        if (selectedLeague !== 'ALL' && m.league !== selectedLeague) continue;
+        if (m.year < yFrom || m.year > yTo) continue;
+
+        let diff = 0;
+        if (mode === 'prob') {
+          const d1 = Math.abs(m.p1 - fp.p1);
+          const dX = Math.abs(m.pX - fp.pX);
+          const d2 = Math.abs(m.p2 - fp.p2);
+          if (d1 <= tol && dX <= tol && d2 <= tol) {
+            diff = (d1 + dX + d2) / 3;
+            matched.push({ ...m, diff, diffLabel: `±${diff.toFixed(1)}p` });
+          }
+        } else {
+          const d1 = Math.abs(m.o1 - o1);
+          const dX = Math.abs(m.oX - oX);
+          const d2 = Math.abs(m.o2 - o2);
+          if (d1 <= rawTol && dX <= rawTol && d2 <= rawTol) {
+            diff = (d1 + dX + d2) / 3;
+            matched.push({ ...m, diff, diffLabel: `±${diff.toFixed(2)}` });
+          }
+        }
+      }
+
+      state.matched = matched;
+      state.currentPage = 1;
+      state.activeScoreFilter = null;
+      els.clearScoreFilterBtn.classList.add('hidden');
+      renderResults();
+    }
+
+    function pct(count, total) {
+      if (!total) return 0;
+      return (count / total) * 100;
+    }
+
+    function renderProgressList(container, items) {
+      container.innerHTML = items.map(item => `
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-semibold text-slate-700">${item.label}</span>
+            <span class="font-bold text-slate-900">%${item.pct.toFixed(1)} <span class="text-slate-400 font-normal">(${item.count})</span></span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full rounded-full ${item.color} transition-all duration-300" style="width:${Math.min(100, item.pct).toFixed(1)}%"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderResults() {
+      const list = state.matched;
+      const n = list.length;
+      const total = state.allMatches.length;
+
+      els.kpiMatchedCount.textContent = n.toLocaleString('tr-TR');
+      els.kpiMatchedShare.textContent = `Toplamın %${pct(n, total).toFixed(1)}'i`;
+
+      if (n === 0) {
+        els.emptyState.classList.remove('hidden');
+        els.analyticsGrid.classList.add('hidden');
+        els.kpiTopScore.textContent = '-';
+        els.kpiTopScoreSub.textContent = '0 maç';
+        els.kpiOverKg.textContent = '%0 / %0';
+        els.kpiAvgGoals.textContent = 'Ort. 0.00 gol';
+        els.kpiDominantMs.textContent = '-';
+        els.kpiDominantSub.textContent = 'Eşleşme yok';
+        return;
+      }
+
+      els.emptyState.classList.add('hidden');
+      els.analyticsGrid.classList.remove('hidden');
+
+      let ms1 = 0, msX = 0, ms2 = 0;
+      let ht1 = 0, htX = 0, ht2 = 0, htValid = 0;
+      let o15 = 0, o25 = 0, o35 = 0, btts = 0, totalGoals = 0;
+      const scoreCounts = {};
+      const htScoreCounts = {};
+      const htftCounts = {};
+      const leagueCounts = {};
+
+      for (const m of list) {
+        if (m.fthg > m.ftag) ms1++;
+        else if (m.fthg === m.ftag) msX++;
+        else ms2++;
+
+        if (m.hthg !== null && m.htag !== null) {
+          htValid++;
+          if (m.hthg > m.htag) ht1++;
+          else if (m.hthg === m.htag) htX++;
+          else ht2++;
+        }
+
+        const g = m.fthg + m.ftag;
+        totalGoals += g;
+        if (g >= 2) o15++;
+        if (g >= 3) o25++;
+        if (g >= 4) o35++;
+        if (m.fthg > 0 && m.ftag > 0) btts++;
+
+        const sc = `${m.fthg}-${m.ftag}`;
+        scoreCounts[sc] = (scoreCounts[sc] || 0) + 1;
+        if (m.hthg !== null && m.htag !== null) {
+          const hsc = `${m.hthg}-${m.htag}`;
+          htScoreCounts[hsc] = (htScoreCounts[hsc] || 0) + 1;
+          const htRes = m.hthg > m.htag ? '1' : m.hthg === m.htag ? 'X' : '2';
+          const ftRes = m.fthg > m.ftag ? '1' : m.fthg === m.ftag ? 'X' : '2';
+          const htftKey = `${htRes}/${ftRes}`;
+          htftCounts[htftKey] = (htftCounts[htftKey] || 0) + 1;
+        }
+        leagueCounts[m.league] = (leagueCounts[m.league] || 0) + 1;
+      }
+
+      // Top score
+      const sortedScores = Object.entries(scoreCounts).sort((a, b) => b[1] - a[1]);
+      const [topSc, topScCount] = sortedScores[0];
+      els.kpiTopScore.textContent = topSc;
+      els.kpiTopScoreSub.textContent = `${topScCount} maç (%${pct(topScCount, n).toFixed(1)})`;
+
+      // Over / KG
+      els.kpiOverKg.textContent = `%${pct(o25, n).toFixed(0)} / %${pct(btts, n).toFixed(0)}`;
+      els.kpiAvgGoals.textContent = `Ort. ${(totalGoals / n).toFixed(2)} gol`;
+
+      // Dominant MS
+      const msOptions = [
+        { label: 'MS 1', count: ms1 },
+        { label: 'MS X', count: msX },
+        { label: 'MS 2', count: ms2 }
+      ].sort((a, b) => b.count - a.count);
+      els.kpiDominantMs.textContent = msOptions[0].label;
+      els.kpiDominantSub.textContent = `%${pct(msOptions[0].count, n).toFixed(1)} (${msOptions[0].count} maç)`;
+
+      // Progress bars
+      renderProgressList(els.msBars, [
+        { label: 'MS 1 (Ev Sahibi)', count: ms1, pct: pct(ms1, n), color: 'bg-teal-600' },
+        { label: 'MS X (Beraberlik)', count: msX, pct: pct(msX, n), color: 'bg-amber-500' },
+        { label: 'MS 2 (Deplasman)', count: ms2, pct: pct(ms2, n), color: 'bg-indigo-600' }
+      ]);
+
+      renderProgressList(els.htBars, [
+        { label: 'İY 1 (Ev Sahibi)', count: ht1, pct: pct(ht1, htValid), color: 'bg-teal-500' },
+        { label: 'İY X (Beraberlik)', count: htX, pct: pct(htX, htValid), color: 'bg-amber-400' },
+        { label: 'İY 2 (Deplasman)', count: ht2, pct: pct(ht2, htValid), color: 'bg-indigo-500' }
+      ]);
+
+      renderProgressList(els.goalBars, [
+        { label: '1.5 Üst', count: o15, pct: pct(o15, n), color: 'bg-emerald-600' },
+        { label: '2.5 Üst', count: o25, pct: pct(o25, n), color: 'bg-teal-600' },
+        { label: '3.5 Üst', count: o35, pct: pct(o35, n), color: 'bg-cyan-600' },
+        { label: 'KG Var', count: btts, pct: pct(btts, n), color: 'bg-violet-600' }
+      ]);
+
+      state.scoreStats = {
+        ft: sortedScores,
+        ht: Object.entries(htScoreCounts).sort((a, b) => b[1] - a[1]),
+        htft: Object.entries(htftCounts).sort((a, b) => b[1] - a[1]),
+        ftTotal: n,
+        htTotal: htValid
+      };
+      const o1Val = parseFloat(els.odds1.value);
+      const oXVal = parseFloat(els.oddsX.value);
+      const o2Val = parseFloat(els.odds2.value);
+      state.lastSummary = {
+        n,
+        htValid,
+        ms1, msX, ms2,
+        ht1, htX, ht2,
+        o15, o25, o35, btts,
+        avgGoals: totalGoals / n,
+        fp: isValidOdds(o1Val, oXVal, o2Val) ? computeFairProbs(o1Val, oXVal, o2Val) : { p1: 33.3, pX: 33.3, p2: 33.3 },
+        topScores: sortedScores.slice(0, 5),
+        topHtScores: state.scoreStats.ht.slice(0, 3),
+        topHtFt: state.scoreStats.htft.slice(0, 5)
+      };
+      renderPrediction();
+      renderScoreExplorer();
+      renderLeagueChart(Object.entries(leagueCounts).sort((a, b) => b[1] - a[1]).slice(0, 10), n);
+      renderTable();
+    }
+
+    function renderPrediction() {
+      const s = state.lastSummary;
+      if (!s || !s.n) return;
+
+      const risk = state.riskProfile;
+      document.querySelectorAll('.risk-tab-btn').forEach(btn => {
+        if (btn.dataset.risk === risk) {
+          btn.className = 'risk-tab-btn px-3 py-1.5 rounded-lg bg-teal-600 text-white shadow-xs cursor-pointer transition';
+        } else {
+          btn.className = 'risk-tab-btn px-3 py-1.5 rounded-lg text-slate-300 hover:text-white cursor-pointer transition';
+        }
+      });
+
+      // Sample confidence badge
+      if (s.n >= 200) {
+        els.predConfidenceBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
+        els.predConfidenceBadge.textContent = `Yüksek Örneklem (${s.n.toLocaleString('tr-TR')} maç)`;
+      } else if (s.n >= 30) {
+        els.predConfidenceBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30';
+        els.predConfidenceBadge.textContent = `Orta Örneklem (${s.n.toLocaleString('tr-TR')} maç)`;
+      } else {
+        els.predConfidenceBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/30';
+        els.predConfidenceBadge.textContent = `Düşük Örneklem (${s.n.toLocaleString('tr-TR')} maç)`;
+      }
+
+      const pMs1 = pct(s.ms1, s.n);
+      const pMsX = pct(s.msX, s.n);
+      const pMs2 = pct(s.ms2, s.n);
+      const p1X = pMs1 + pMsX;
+      const pX2 = pMsX + pMs2;
+      const p12 = pMs1 + pMs2;
+      const pO15 = pct(s.o15, s.n);
+      const pO25 = pct(s.o25, s.n);
+      const pU25 = 100 - pO25;
+      const pU35 = 100 - pct(s.o35, s.n);
+      const pBtts = pct(s.btts, s.n);
+      const pNoBtts = 100 - pBtts;
+
+      const bestMs = [
+        { label: 'MS 1', p: pMs1, sub: `${s.ms1} maç` },
+        { label: 'MS X', p: pMsX, sub: `${s.msX} maç` },
+        { label: 'MS 2', p: pMs2, sub: `${s.ms2} maç` }
+      ].sort((a, b) => b.p - a.p)[0];
+
+      const bestDc = [
+        { label: '1X (Çifte Şans)', p: p1X },
+        { label: 'X2 (Çifte Şans)', p: pX2 },
+        { label: '12 (Çifte Şans)', p: p12 }
+      ].sort((a, b) => b.p - a.p)[0];
+
+      // Value detection: historical % minus fair implied %
+      const deltas = [
+        { label: 'MS 1', hist: pMs1, imp: s.fp.p1, diff: pMs1 - s.fp.p1 },
+        { label: 'MS X', hist: pMsX, imp: s.fp.pX, diff: pMsX - s.fp.pX },
+        { label: 'MS 2', hist: pMs2, imp: s.fp.p2, diff: pMs2 - s.fp.p2 }
+      ].sort((a, b) => b.diff - a.diff);
+      const bestVal = deltas[0];
+
+      const top3Scores = s.topScores.slice(0, 3);
+      const top3Coverage = top3Scores.reduce((acc, x) => acc + pct(x[1], s.n), 0);
+      const topHtFt = s.topHtFt[0] ? { label: `İY/MS ${s.topHtFt[0][0]}`, p: pct(s.topHtFt[0][1], s.htValid) } : { label: '-', p: 0 };
+      const surpriseHtFt = s.topHtFt.find(x => x[0] === 'X/1' || x[0] === 'X/2' || x[0] === '1/2' || x[0] === '2/1') || s.topHtFt[1] || s.topHtFt[0];
+
+      let cards = [];
+      if (risk === 'safe') {
+        els.predSubtitle.textContent = 'Garanti profil: yüksek gerçekleşme oranlı güvenli tercihler';
+        const safeGoal = pO15 >= pU35
+          ? { pick: '1.5 Üst', p: pO15, sub: `Ort. ${s.avgGoals.toFixed(2)} gol` }
+          : { pick: '3.5 Alt', p: pU35, sub: `Ort. ${s.avgGoals.toFixed(2)} gol` };
+        const safeHt = s.topHtScores[0]
+          ? { pick: `İY ${s.topHtScores[0][0]}`, p: pct(s.topHtScores[0][1], s.htValid), sub: 'En sık ilk yarı skoru' }
+          : { pick: '-', p: 0, sub: 'İY verisi yok' };
+        cards = [
+          { tag: 'ANA TERCİH', pick: bestDc.label, stat: `%${bestDc.p.toFixed(1)}`, sub: 'Tarihsel tutma oranı' },
+          { tag: 'GOL BARAJI', pick: safeGoal.pick, stat: `%${safeGoal.p.toFixed(1)}`, sub: safeGoal.sub },
+          { tag: 'İLK YARI EĞİLİMİ', pick: safeHt.pick, stat: `%${safeHt.p.toFixed(1)}`, sub: safeHt.sub },
+          { tag: 'OLASI SKOR BANDI', pick: top3Scores.map(x => x[0]).join(' · '), stat: `%${top3Coverage.toFixed(1)}`, sub: 'İlk 3 skorun toplam payı' }
+        ];
+      } else if (risk === 'balanced') {
+        els.predSubtitle.textContent = 'Dengeli profil: ana taraf, gol/KG ve en güçlü İY/MS seçimi';
+        const balGoal = pO25 >= pU25
+          ? { pick: '2.5 Üst', p: pO25 }
+          : { pick: '2.5 Alt', p: pU25 };
+        const balBtts = pBtts >= pNoBtts
+          ? { pick: 'KG Var', p: pBtts }
+          : { pick: 'KG Yok', p: pNoBtts };
+        cards = [
+          { tag: 'MAÇ SONUCU', pick: bestMs.label, stat: `%${bestMs.p.toFixed(1)}`, sub: `${bestMs.sub} · ÇŞ: ${bestDc.label.split(' ')[0]} (%${bestDc.p.toFixed(0)})` },
+          { tag: 'ALT / ÜST', pick: balGoal.pick, stat: `%${balGoal.p.toFixed(1)}`, sub: `Ort. ${s.avgGoals.toFixed(2)} gol` },
+          { tag: 'KARŞILIKLI GOL', pick: balBtts.pick, stat: `%${balBtts.p.toFixed(1)}`, sub: `KG Var %${pBtts.toFixed(0)} · Yok %${pNoBtts.toFixed(0)}` },
+          { tag: 'EN SIKI SKOR & İY/MS', pick: `${top3Scores[0] ? top3Scores[0][0] : '-'} · ${topHtFt.label}`, stat: `%${top3Scores[0] ? pct(top3Scores[0][1], s.n).toFixed(1) : '0'}`, sub: `${topHtFt.label} (%${topHtFt.p.toFixed(1)})` }
+        ];
+      } else {
+        els.predSubtitle.textContent = 'Yüksek oran profili: nokta skorlar, İY/MS ve değer (value) fırsatları';
+        const sc1 = top3Scores[0] || ['-', 0];
+        const sc2 = top3Scores[1] || ['-', 0];
+        const sc3 = top3Scores[2] || ['-', 0];
+        cards = [
+          { tag: '1. SKOR TAHMİNİ', pick: sc1[0], stat: `%${pct(sc1[1], s.n).toFixed(1)}`, sub: `${sc1[1]} geçmiş maçta geldi` },
+          { tag: 'ALTERNATİF SKORLAR', pick: `${sc2[0]}  /  ${sc3[0]}`, stat: `%${(pct(sc2[1], s.n) + pct(sc3[1], s.n)).toFixed(1)}`, sub: `${sc2[0]} (%${pct(sc2[1], s.n).toFixed(1)}) · ${sc3[0]} (%${pct(sc3[1], s.n).toFixed(1)})` },
+          { tag: 'SÜRPRİZ İY / MS', pick: surpriseHtFt ? `İY/MS ${surpriseHtFt[0]}` : '-', stat: surpriseHtFt ? `%${pct(surpriseHtFt[1], s.htValid).toFixed(1)}` : '-', sub: surpriseHtFt ? `${surpriseHtFt[1]} maçta gerçekleşti` : '-' },
+          { tag: 'DEĞER (VALUE) YÖNÜ', pick: bestVal.label, stat: `${bestVal.diff >= 0 ? '+' : ''}${bestVal.diff.toFixed(1)}p`, sub: `Gerçek %${bestVal.hist.toFixed(1)} vs Oran %${bestVal.imp.toFixed(1)}` }
+        ];
+      }
+
+      els.predictionCardsGrid.innerHTML = cards.map(c => `
+        <div class="rounded-xl bg-slate-800/80 border border-slate-700/80 p-3.5 flex flex-col justify-between">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-teal-300/90">${escapeHtml(c.tag)}</div>
+          <div class="flex items-baseline justify-between gap-2 mt-1.5">
+            <span class="text-base sm:text-lg font-extrabold text-white leading-tight">${escapeHtml(c.pick)}</span>
+            <span class="text-sm font-bold text-teal-300 shrink-0">${escapeHtml(c.stat)}</span>
+          </div>
+          <div class="text-[11px] text-slate-400 mt-1">${escapeHtml(c.sub)}</div>
+        </div>
+      `).join('');
+
+      if (bestVal.diff >= 1.0) {
+        els.predValueNote.textContent = `İstatistiksel Değer Sinyali: ${bestVal.label}, benzer oranlı geçmiş maçlarda oran olasılığının (+${bestVal.diff.toFixed(1)} puan) üzerinde gerçekleşmiş.`;
+      } else {
+        els.predValueNote.textContent = `Oran Dengesi: Girilen oranlar geçmiş maç dağılımıyla yakından örtüşüyor (en yüksek sapma: ${bestVal.label} ${bestVal.diff >= 0 ? '+' : ''}${bestVal.diff.toFixed(1)} puan).`;
+      }
+    }
+
+    function renderScoreExplorer() {
+      const tab = state.scoreTab;
+      const entries = state.scoreStats[tab] || [];
+      const denom = tab === 'ft' ? state.scoreStats.ftTotal : state.scoreStats.htTotal;
+      const limitVal = state.scoreLimit;
+      const limitNum = limitVal === 'ALL' ? entries.length : parseInt(limitVal, 10);
+      const visible = entries.slice(0, limitNum);
+      // Cap chart bars at 25 for readability while grid shows all selected
+      const chartData = visible.slice(0, 25);
+
+      const labelUnit = tab === 'htft' ? 'kombinasyon' : 'farklı skor';
+      els.scoreTotalUnique.textContent = `${entries.length} ${labelUnit} (${visible.length} gösteriliyor)`;
+
+      // Update active tab styling
+      document.querySelectorAll('.risk-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.riskProfile = btn.dataset.risk;
+        renderPrediction();
+      });
+    });
+
+    document.querySelectorAll('.score-tab-btn').forEach(btn => {
+        if (btn.dataset.scoreTab === tab) {
+          btn.className = 'score-tab-btn px-2.5 py-1 rounded-md bg-white text-teal-800 shadow-xs cursor-pointer transition';
+        } else {
+          btn.className = 'score-tab-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer transition';
+        }
+      });
+
+      const scoreCtx = document.getElementById('scoreChart').getContext('2d');
+      if (state.scoreChart) state.scoreChart.destroy();
+      state.scoreChart = new Chart(scoreCtx, {
+        type: 'bar',
+        data: {
+          labels: chartData.map(s => s[0]),
+          datasets: [{
+            label: 'Maç Sayısı',
+            data: chartData.map(s => s[1]),
+            backgroundColor: chartData.map((s, idx) => {
+              if (state.activeScoreFilter && state.activeScoreFilter.tab === tab && state.activeScoreFilter.key === s[0]) {
+                return '#0f172a';
+              }
+              return idx === 0 ? '#0f766e' : idx < 3 ? '#14b8a6' : idx < 8 ? '#5eead4' : '#94a3b8';
+            }),
+            borderRadius: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements && elements.length > 0) {
+              const key = chartData[elements[0].index][0];
+              toggleScoreFilter(tab, key);
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.raw} maç (%${pct(ctx.raw, denom).toFixed(1)})`
+              }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+
+      // Render clickable score chips grid
+      els.scoreChipsGrid.innerHTML = visible.map((item, idx) => {
+        const [key, count] = item;
+        const p = pct(count, denom).toFixed(1);
+        const isActive = state.activeScoreFilter && state.activeScoreFilter.tab === tab && state.activeScoreFilter.key === key;
+        const cardStyle = isActive
+          ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+          : idx < 3
+            ? 'bg-teal-50/70 text-slate-900 border-teal-200 hover:border-teal-500'
+            : 'bg-slate-50 text-slate-800 border-slate-200 hover:border-teal-400';
+        const subStyle = isActive ? 'text-teal-100' : 'text-slate-500';
+        return `
+          <button type="button" data-score-key="${escapeHtml(key)}"
+            class="score-chip-btn rounded-xl border px-2.5 py-2 text-center transition cursor-pointer ${cardStyle}">
+            <div class="text-sm font-extrabold leading-tight">${escapeHtml(key)}</div>
+            <div class="text-[11px] font-semibold mt-0.5 ${subStyle}">%${p}</div>
+            <div class="text-[10px] ${subStyle}">${count} maç</div>
+          </button>
+        `;
+      }).join('');
+
+      els.scoreChipsGrid.querySelectorAll('.score-chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          toggleScoreFilter(tab, btn.dataset.scoreKey);
+        });
+      });
+    }
+
+    function toggleScoreFilter(tab, key) {
+      if (state.activeScoreFilter && state.activeScoreFilter.tab === tab && state.activeScoreFilter.key === key) {
+        state.activeScoreFilter = null;
+        els.clearScoreFilterBtn.classList.add('hidden');
+      } else {
+        state.activeScoreFilter = { tab, key };
+        const label = tab === 'ft' ? `MS ${key}` : tab === 'ht' ? `İY ${key}` : `İY/MS ${key}`;
+        els.clearScoreFilterBtn.textContent = `Filtre: ${label} ✕`;
+        els.clearScoreFilterBtn.classList.remove('hidden');
+      }
+      state.currentPage = 1;
+      renderScoreExplorer();
+      renderTable();
+    }
+
+    function renderLeagueChart(topLeagues, totalMatched) {
+      const leagueCtx = document.getElementById('leagueChart').getContext('2d');
+      if (state.leagueChart) state.leagueChart.destroy();
+      state.leagueChart = new Chart(leagueCtx, {
+        type: 'bar',
+        data: {
+          labels: topLeagues.map(l => l[0]),
+          datasets: [{
+            label: 'Eşleşen Maç',
+            data: topLeagues.map(l => l[1]),
+            backgroundColor: '#0d9488',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.raw} maç (%${pct(ctx.raw, totalMatched).toFixed(1)})`
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' } },
+            y: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function renderTable() {
+      const q = els.tableSearch.value.trim().toLowerCase();
+      const sortMode = els.tableSort.value;
+
+      const sf = state.activeScoreFilter;
+      let filtered = state.matched.filter(m => {
+        if (sf) {
+          if (sf.tab === 'ft' && `${m.fthg}-${m.ftag}` !== sf.key) return false;
+          if (sf.tab === 'ht') {
+            if (m.hthg === null || m.htag === null) return false;
+            if (`${m.hthg}-${m.htag}` !== sf.key) return false;
+          }
+          if (sf.tab === 'htft') {
+            if (m.hthg === null || m.htag === null) return false;
+            const htRes = m.hthg > m.htag ? '1' : m.hthg === m.htag ? 'X' : '2';
+            const ftRes = m.fthg > m.ftag ? '1' : m.fthg === m.ftag ? 'X' : '2';
+            if (`${htRes}/${ftRes}` !== sf.key) return false;
+          }
+        }
+        if (!q) return true;
+        const text = `${m.home} ${m.away} ${m.league} ${m.fthg}-${m.ftag} ${m.date}`.toLowerCase();
+        return text.includes(q);
+      });
+
+      filtered.sort((a, b) => {
+        if (sortMode === 'sim') return a.diff - b.diff;
+        if (sortMode === 'dateDesc') return b.date.localeCompare(a.date);
+        if (sortMode === 'dateAsc') return a.date.localeCompare(b.date);
+        if (sortMode === 'goalsDesc') return (b.fthg + b.ftag) - (a.fthg + a.ftag);
+        return 0;
+      });
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+      if (state.currentPage > totalPages) state.currentPage = totalPages;
+
+      const start = (state.currentPage - 1) * state.pageSize;
+      const pageItems = filtered.slice(start, start + state.pageSize);
+
+      els.tableSubtext.textContent = `${filtered.length.toLocaleString('tr-TR')} maç listeleniyor`;
+      els.pageInfo.textContent = `Sayfa ${state.currentPage} / ${totalPages}`;
+      els.prevPageBtn.disabled = state.currentPage <= 1;
+      els.nextPageBtn.disabled = state.currentPage >= totalPages;
+
+      if (!pageItems.length) {
+        els.matchesTableBody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Aramanızla eşleşen kayıt yok.</td></tr>';
+        return;
+      }
+
+      els.matchesTableBody.innerHTML = pageItems.map(m => {
+        const htText = (m.hthg !== null && m.htag !== null) ? `${m.hthg}-${m.htag}` : '-';
+        const msClass = m.fthg > m.ftag
+          ? 'bg-teal-50 text-teal-800 border-teal-200'
+          : m.fthg === m.ftag
+            ? 'bg-amber-50 text-amber-800 border-amber-200'
+            : 'bg-indigo-50 text-indigo-800 border-indigo-200';
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(m.date)}</td>
+            <td class="py-2.5 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(m.league)}</td>
+            <td class="py-2.5 px-4 font-semibold text-slate-900">${escapeHtml(m.home)} <span class="text-slate-400 font-normal">vs</span> ${escapeHtml(m.away)}</td>
+            <td class="py-2.5 px-4 text-center whitespace-nowrap font-mono text-xs text-slate-600">${m.o1.toFixed(2)} / ${m.oX.toFixed(2)} / ${m.o2.toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-center text-slate-500 font-mono text-xs">${htText}</td>
+            <td class="py-2.5 px-4 text-center">
+              <span class="inline-block px-2 py-0.5 rounded-md font-bold text-xs border ${msClass}">${m.fthg}-${m.ftag}</span>
+            </td>
+            <td class="py-2.5 px-4 text-right font-mono text-xs text-slate-500">${m.diffLabel}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. CSV Parser (football-data.co.uk + Custom Format)
+    // =========================================================================
+    function splitCsvLine(line, delimiter) {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === delimiter && !inQuotes) {
+          result.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    }
+
+    function parseDateAndYear(rawDate) {
+      if (!rawDate) return { date: '2025-01-01', year: 2025 };
+      const clean = rawDate.trim();
+      // YYYY-MM-DD
+      if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(clean)) {
+        const parts = clean.split(/[-/.]/);
+        const y = parseInt(parts[0], 10);
+        return { date: `${y}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`, year: y };
+      }
+      // DD/MM/YYYY or DD/MM/YY (football-data.co.uk format)
+      if (/^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(clean)) {
+        const parts = clean.split(/[-/.]/);
+        let y = parseInt(parts[2], 10);
+        if (y < 100) y += y >= 70 ? 1900 : 2000;
+        return { date: `${y}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`, year: y };
+      }
+      const yearMatch = clean.match(/\d{4}/);
+      const y = yearMatch ? parseInt(yearMatch[0], 10) : 2025;
+      return { date: clean, year: y };
+    }
+
+    function parseCsvContent(text, fallbackLeague) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) return [];
+
+      const headerLine = lines[0].replace(/^\uFEFF/, '');
+      const delimiter = (headerLine.split(';').length > headerLine.split(',').length) ? ';' : ',';
+      const headers = splitCsvLine(headerLine, delimiter).map(h => h.toLowerCase());
+
+      const idx = (names) => {
+        for (const n of names) {
+          const i = headers.indexOf(n.toLowerCase());
+          if (i !== -1) return i;
+        }
+        return -1;
+      };
+
+      const iDate = idx(['date', 'tarih']);
+      const iDiv = idx(['div', 'league', 'lig']);
+      const iHome = idx(['hometeam', 'home', 'ev', 'evsahibi']);
+      const iAway = idx(['awayteam', 'away', 'deplasman', 'dep']);
+      const iFthg = idx(['fthg', 'hg', 'evgol', 'ms_ev']);
+      const iFtag = idx(['ftag', 'ag', 'depgol', 'ms_dep']);
+      const iHthg = idx(['hthg', 'iy_ev']);
+      const iHtag = idx(['htag', 'iy_dep']);
+
+      // Odds column pairs in priority order
+      const oddsTriples = [
+        ['ms1', 'msx', 'ms2'],
+        ['b365h', 'b365d', 'b365a'],
+        ['avgh', 'avgd', 'avga'],
+        ['psh', 'psd', 'psa'],
+        ['bwh', 'bwd', 'bwa'],
+        ['whh', 'whd', 'wha'],
+        ['maxh', 'maxd', 'maxa'],
+        ['o1', 'ox', 'o2']
+      ].map(t => [idx([t[0]]), idx([t[1]]), idx([t[2]])]).filter(t => t[0] !== -1 && t[1] !== -1 && t[2] !== -1);
+
+      if (iHome === -1 || iAway === -1 || iFthg === -1 || iFtag === -1 || oddsTriples.length === 0) {
+        return [];
+      }
+
+      const parsed = [];
+      for (let r = 1; r < lines.length; r++) {
+        const cols = splitCsvLine(lines[r], delimiter);
+        if (cols.length < 5) continue;
+
+        const home = cols[iHome];
+        const away = cols[iAway];
+        const fthg = parseInt(cols[iFthg], 10);
+        const ftag = parseInt(cols[iFtag], 10);
+        if (!home || !away || Number.isNaN(fthg) || Number.isNaN(ftag)) continue;
+
+        let o1 = NaN, oX = NaN, o2 = NaN;
+        for (const [c1, cX, c2] of oddsTriples) {
+          const v1 = parseFloat((cols[c1] || '').replace(',', '.'));
+          const vX = parseFloat((cols[cX] || '').replace(',', '.'));
+          const v2 = parseFloat((cols[c2] || '').replace(',', '.'));
+          if (isValidOdds(v1, vX, v2)) {
+            o1 = v1; oX = vX; o2 = v2;
+            break;
+          }
+        }
+        if (!isValidOdds(o1, oX, o2)) continue;
+
+        const hthgRaw = iHthg !== -1 ? parseInt(cols[iHthg], 10) : NaN;
+        const htagRaw = iHtag !== -1 ? parseInt(cols[iHtag], 10) : NaN;
+        const rawDiv = iDiv !== -1 ? cols[iDiv] : fallbackLeague;
+        const league = DIV_MAP[rawDiv] || rawDiv || 'Diğer Lig';
+        const { date, year } = parseDateAndYear(iDate !== -1 ? cols[iDate] : '');
+
+        parsed.push(buildMatchRecord({
+          date,
+          year,
+          league,
+          home,
+          away,
+          fthg,
+          ftag,
+          hthg: Number.isNaN(hthgRaw) ? null : hthgRaw,
+          htag: Number.isNaN(htagRaw) ? null : htagRaw,
+          o1,
+          oX,
+          o2
+        }));
+      }
+      return parsed;
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      const mode = document.querySelector('input[name="importMode"]:checked')?.value || 'replace';
+      let imported = [];
+
+      for (const file of files) {
+        try {
+          const text = await file.text();
+          const fallbackLeague = file.name.replace(/\.[^.]+$/, '');
+          const rows = parseCsvContent(text, fallbackLeague);
+          imported = imported.concat(rows);
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      if (!imported.length) {
+        showToast('Uygun kolon bulunamadı. football-data.co.uk veya şablon CSV formatı kullanın.', 'error');
+        return;
+      }
+
+      if (mode === 'append' && !state.isDemo) {
+        state.allMatches = state.allMatches.concat(imported);
+      } else {
+        state.allMatches = imported;
+      }
+      state.isDemo = false;
+
+      closeUploadModal();
+      populateFilters();
+      runScan();
+      showToast(`${imported.length.toLocaleString('tr-TR')} gerçek maç yüklendi!`, 'success');
+    }
+
+    function downloadSampleCsv() {
+      const header = 'Date,Div,HomeTeam,AwayTeam,FTHG,FTAG,HTHG,HTAG,B365H,B365D,B365A';
+      const rows = [
+        '2025-11-02,E0,Arsenal,Newcastle,2,1,1,0,2.10,3.20,3.30',
+        '2025-10-19,T1,Galatasaray,Beşiktaş,2,1,1,0,2.05,3.30,3.40',
+        '2025-09-28,I1,Roma,Fiorentina,1,1,0,1,2.15,3.25,3.25',
+        '2025-08-24,P1,Braga,Sporting,0,2,0,1,4.34,3.52,1.76',
+        '2025-12-14,SP1,Sevilla,Betis,1,1,1,0,2.20,3.15,3.35'
+      ];
+      const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ornek_mac_verisi.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Örnek CSV şablonu indirildi.', 'info');
+    }
+
+    // =========================================================================
+    // 9. Modal & Event Listeners
+    // =========================================================================
+    function openUploadModal() {
+      els.uploadModal.classList.remove('hidden');
+    }
+    function closeUploadModal() {
+      els.uploadModal.classList.add('hidden');
+      els.csvFileInput.value = '';
+    }
+
+    els.scanBtn.addEventListener('click', runScan);
+    [els.odds1, els.oddsX, els.odds2].forEach(inp => {
+      inp.addEventListener('input', () => {
+        renderVisualBarcode(parseFloat(els.odds1.value), parseFloat(els.oddsX.value), parseFloat(els.odds2.value));
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') runScan();
+      });
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [a, b, c] = btn.dataset.preset.split(',');
+        els.odds1.value = a;
+        els.oddsX.value = b;
+        els.odds2.value = c;
+        runScan();
+      });
+    });
+
+    els.matchType.addEventListener('change', () => {
+      updateToleranceLabel();
+      runScan();
+    });
+    els.toleranceRange.addEventListener('input', () => {
+      updateToleranceLabel();
+      runScan();
+    });
+    els.leagueFilter.addEventListener('change', runScan);
+    els.yearFrom.addEventListener('change', runScan);
+    els.yearTo.addEventListener('change', runScan);
+
+    document.querySelectorAll('.score-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.scoreTab = btn.dataset.scoreTab;
+        renderScoreExplorer();
+      });
+    });
+    els.scoreLimit.addEventListener('change', () => {
+      state.scoreLimit = els.scoreLimit.value;
+      renderScoreExplorer();
+    });
+    els.clearScoreFilterBtn.addEventListener('click', () => {
+      state.activeScoreFilter = null;
+      els.clearScoreFilterBtn.classList.add('hidden');
+      state.currentPage = 1;
+      renderScoreExplorer();
+      renderTable();
+    });
+
+    els.tableSearch.addEventListener('input', () => {
+      state.currentPage = 1;
+      renderTable();
+    });
+    els.tableSort.addEventListener('change', () => {
+      state.currentPage = 1;
+      renderTable();
+    });
+    els.prevPageBtn.addEventListener('click', () => {
+      if (state.currentPage > 1) {
+        state.currentPage--;
+        renderTable();
+      }
+    });
+    els.nextPageBtn.addEventListener('click', () => {
+      state.currentPage++;
+      renderTable();
+    });
+
+    els.openUploadBtn.addEventListener('click', openUploadModal);
+    els.bannerUploadBtn.addEventListener('click', openUploadModal);
+    els.closeUploadBtn.addEventListener('click', closeUploadModal);
+    els.uploadModal.addEventListener('click', (e) => {
+      if (e.target === els.uploadModal) closeUploadModal();
+    });
+
+    els.csvFileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+    els.dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      els.dropZone.classList.add('border-teal-600', 'bg-teal-50/40');
+    });
+    els.dropZone.addEventListener('dragleave', () => {
+      els.dropZone.classList.remove('border-teal-600', 'bg-teal-50/40');
+    });
+    els.dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      els.dropZone.classList.remove('border-teal-600', 'bg-teal-50/40');
+      handleFiles(e.dataTransfer.files);
+    });
+
+    els.downloadSampleCsvBtn.addEventListener('click', downloadSampleCsv);
+    els.resetDemoBtn.addEventListener('click', async () => {
+      state.allMatches = await loadBuiltinRealMatches();
+      state.isDemo = false;
+      closeUploadModal();
+      populateFilters();
+      runScan();
+      showToast(`Yerleşik gerçek veri setine dönüldü (${state.allMatches.length.toLocaleString('tr-TR')} maç).`, 'info');
+    });
+
+    // =========================================================================
+    // 10. Init
+    // =========================================================================
+    async function initApp() {
+      updateToleranceLabel();
+      renderVisualBarcode(parseFloat(els.odds1.value), parseFloat(els.oddsX.value), parseFloat(els.odds2.value));
+      try {
+        state.allMatches = await loadBuiltinRealMatches();
+        populateFilters();
+        runScan();
+      } catch (err) {
+        console.error('Veri yükleme hatası:', err);
+        showToast('Yerleşik veri açılırken bir hata oluştu. Modern bir tarayıcı kullanın veya CSV yükleyin.', 'error');
+      }
+    }
+    initApp();
+  </script>
+</body>
+</html>
